@@ -60,10 +60,13 @@ namespace Paranoidal
             }
         }
 
-        public static string LatestUrl(string repo, string asset) => Base + "/" + AppInfo.Owner + "/" + repo + "/releases/latest/download/" + asset;
-        public static string AssetUrl(string repo, string tag, string asset) => Base + "/" + AppInfo.Owner + "/" + repo + "/releases/download/" + tag + "/" + asset;
+        static string OwnerOf(string repo) =>
+            string.Equals(repo, AppInfo.LauncherRepo, StringComparison.OrdinalIgnoreCase) ? AppInfo.LauncherOwner : AppInfo.Owner;
+
+        public static string LatestUrl(string repo, string asset) => Base + "/" + OwnerOf(repo) + "/" + repo + "/releases/latest/download/" + asset;
+        public static string AssetUrl(string repo, string tag, string asset) => Base + "/" + OwnerOf(repo) + "/" + repo + "/releases/download/" + tag + "/" + asset;
         /// <summary>Release page for a person (a browser), always the real GitHub.</summary>
-        public static string PageUrl(string repo) => "https://github.com/" + AppInfo.Owner + "/" + repo + "/releases/latest";
+        public static string PageUrl(string repo) => "https://github.com/" + OwnerOf(repo) + "/" + repo + "/releases/latest";
 
         /// <summary>Set by «Отмена»: a running download stops with OperationCanceledException.</summary>
         public static volatile bool Cancel;

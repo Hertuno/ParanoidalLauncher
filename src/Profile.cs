@@ -40,7 +40,7 @@ namespace Paranoidal
 
         /// <summary>The main mods folder of the 2.1 line: the one in settings.ini, else the game's mods folder.</summary>
         public static string MainMods(FactorioInfo fac) =>
-            Settings.GetPath(Lines.Key("mods", Lines.L21)) ?? (fac != null ? Path.Combine(fac.Dir, "mods") : null);
+            Settings.GetPath(Lines.Key("mods", Lines.L21)) ?? FactorioInfo.DefaultModsDir(fac);
 
         /// <summary>The Space Age profile folder: the one in settings.ini (sa-root), else next to the main mods folder.</summary>
         public static string SpaceAgeRoot(FactorioInfo fac)

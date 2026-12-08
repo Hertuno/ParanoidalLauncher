@@ -20,6 +20,7 @@ namespace Paranoidal
         /// <summary>Why relocation is off on this start (tests, the developer's dist folder); null when it is on.</summary>
         public static string DisabledReason()
         {
+            if (!OperatingSystem.IsWindows()) return "на Linux лаунчер не копируется в папку Steam";
             if (Environment.GetEnvironmentVariable("PARANOIDAL_LAUNCHER_NO_RELOCATE") == "1") return "PARANOIDAL_LAUNCHER_NO_RELOCATE=1";
             if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PARANOIDAL_LAUNCHER_DATA_DIR"))) return "задана PARANOIDAL_LAUNCHER_DATA_DIR (тестовый режим)";
             if (File.Exists(Path.Combine(AppInfo.ExeDir, "build-info.txt"))) return "лаунчер запущен из папки сборки лаунчера (dist)";
@@ -206,6 +207,7 @@ namespace Paranoidal
     static class Shortcuts
     {
         public const string LauncherLink = "Paranoidal Launcher.lnk", GuideLink = "Guide to the Paranoidal.lnk", MenuFolder = "Paranoidal";
+        public const string LauncherDesktop = "paranoidal-launcher.desktop", GuideDesktop = "paranoidal-guide.desktop";
 
         static string Test => Environment.GetEnvironmentVariable("PARANOIDAL_LAUNCHER_TEST_SHORTCUTS");
 
@@ -230,14 +232,22 @@ namespace Paranoidal
         /// <summary>Desktop shortcut to the launcher (after a move: the player clicked the exe on the desktop before).</summary>
         public static string Desktop(string exe)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Directory.CreateDirectory(ApplicationsDir);
+                var path = Path.Combine(ApplicationsDir, LauncherDesktop);
+                Create(path, exe, Path.GetDirectoryName(exe), AppInfo.Name);
+                return path;
+            }
             var lnk = Path.Combine(DesktopDir, LauncherLink);
             Create(lnk, exe, Path.GetDirectoryName(exe), AppInfo.Name);
             return lnk;
         }
 
-        /// <summary>«Ярлыки»: desktop + Start menu (launcher and, if downloaded, the guide). Returns the created files.</summary>
+        /// <summary>«Ярлыки»: desktop + Start menu on Windows, an application menu entry on Linux. Returns the created files.</summary>
         public static List<string> All(string exe, string guide)
         {
+            if (!OperatingSystem.IsWindows()) return AllLinux(exe, guide);
             var res = new List<string> { Desktop(exe) };
             Directory.CreateDirectory(StartMenuDir);
             var l = Path.Combine(StartMenuDir, LauncherLink);
@@ -254,7 +264,11 @@ namespace Paranoidal
 
         public static void Create(string lnk, string target, string workDir, string description)
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ярлыки .lnk есть только в Windows");
+            if (!OperatingSystem.IsWindows())
+            {
+                WriteDesktop(lnk, target, workDir, description);
+                return;
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(lnk));
             var link = (IShellLinkW)new CShellLink();
             try
@@ -271,7 +285,8 @@ namespace Paranoidal
         /// <summary>Target of a shortcut (tests and the check whether the desktop shortcut is ours).</summary>
         public static string TargetOf(string lnk)
         {
-            if (!OperatingSystem.IsWindows()) return null;
+            if (!OperatingSystem.IsWindows()) return DesktopExec(lnk);
+            if (!File.Exists(lnk)) return null;
             var link = (IShellLinkW)new CShellLink();
             try
             {
@@ -281,6 +296,94 @@ namespace Paranoidal
                 return sb.ToString();
             }
             finally { Marshal.FinalReleaseComObject(link); }
+        }
+
+        static string ApplicationsDir
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(Test)) return Path.Combine(Test, "applications");
+                var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+                var root = string.IsNullOrWhiteSpace(xdg)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share")
+                    : xdg;
+                return Path.Combine(root, "applications");
+            }
+        }
+
+        static List<string> AllLinux(string exe, string guide)
+        {
+            var res = new List<string> { Desktop(exe) };
+            if (guide != null && File.Exists(guide))
+            {
+                var g = Path.Combine(ApplicationsDir, GuideDesktop);
+                Create(g, guide, Path.GetDirectoryName(guide), "Guide to the Paranoidal");
+                res.Add(g);
+            }
+            return res;
+        }
+
+        static void WriteDesktop(string path, string target, string workDir, string description)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var icon = CopyIcon();
+            var sb = new StringBuilder();
+            sb.AppendLine("[Desktop Entry]");
+            sb.AppendLine("Type=Application");
+            sb.AppendLine("Name=" + description);
+            sb.AppendLine("Comment=Factorio Paranoidal");
+            sb.AppendLine("Exec=" + QuoteDesktop(target));
+            if (!string.IsNullOrEmpty(workDir)) sb.AppendLine("Path=" + workDir);
+            if (!string.IsNullOrEmpty(icon)) sb.AppendLine("Icon=" + icon);
+            sb.AppendLine("Terminal=false");
+            sb.AppendLine("Categories=Game;");
+            File.WriteAllText(path, sb.ToString());
+        }
+
+        static string QuoteDesktop(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.IndexOfAny(new[] { ' ', '"', '\\' }) < 0) return s;
+            return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        }
+
+        static string DesktopExec(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    if (!line.StartsWith("Exec=")) continue;
+                    var v = line.Substring(5).Trim();
+                    if (v.Length >= 2 && v[0] == '"')
+                    {
+                        int end = v.IndexOf('"', 1);
+                        return end > 1 ? v.Substring(1, end - 1).Replace("\\\"", "\"").Replace("\\\\", "\\") : v;
+                    }
+                    return v.Split(' ')[0];
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static string CopyIcon()
+        {
+            try
+            {
+                using (var s = Res.Open("gear.png"))
+                {
+                    if (s == null) return null;
+                    var dir = !string.IsNullOrWhiteSpace(Test)
+                        ? Path.Combine(Test, "icons")
+                        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "paranoidal-launcher");
+                    Directory.CreateDirectory(dir);
+                    var dest = Path.Combine(dir, "paranoidal-launcher.png");
+                    using (var fs = File.Create(dest)) s.CopyTo(fs);
+                    return dest;
+                }
+            }
+            catch { return null; }
         }
 
         [ComImport, Guid("00021401-0000-0000-C000-000000000046")]

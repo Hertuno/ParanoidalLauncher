@@ -1,13 +1,16 @@
 # Paranoidal Launcher
 
-Лаунчер сборки Factorio **Paranoidal**: один exe, который ставит и обновляет моды сборки с GitHub, проверяет игру
-и запускает её. Git, токены и настройки игроку не нужны.
+Неофициальный Linux-форк [FactorioParanoidal/ParanoidalLauncher](https://github.com/FactorioParanoidal/ParanoidalLauncher).
+Проверен на Arch Linux (Omarchy), Factorio 2.1.25 Steam, нативный клиент linux64. Proton не нужен.
 
-**Скачать:** [Releases](../../releases) → `ParanoidalLauncher.exe`, прямая ссылка на последнюю версию:
-https://github.com/FactorioParanoidal/paranoidal-launcher/releases/latest/download/ParanoidalLauncher.exe.
-Положите его в папку Factorio 2.1 (2.1.24 или новее, с дополнением Space Age) и запустите. Если запустить из другого
-места, лаунчер сам переедет в папку игры. Если Windows пишет «Windows защитила ваш компьютер», нажмите «Подробнее» →
-«Выполнить в любом случае»: у exe нет цифровой подписи.
+**Скачать:** [Releases](../../releases) → `ParanoidalLauncher` (linux-x64, .NET уже внутри).
+Положите файл, например, в `~/.local/bin`, дайте право на запуск и откройте. Нужен пакет `git`.
+Игра: Factorio 2.1.24 или новее со Space Age.
+
+Лаунчер не копирует себя в папку Steam. Сборка ставится в `~/.local/share/paranoidal-launcher/mods`, не в `~/.factorio/mods`.
+Самообновление качает сборку этого форка, не официальный Windows exe.
+
+Официальный лаунчер для Windows: https://github.com/FactorioParanoidal/paranoidal-launcher/releases/latest
 
 История изменений лежит в `CHANGELOG.md`. Агентам и разработчикам: начните с `AGENTS.md`.
 

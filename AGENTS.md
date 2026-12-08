@@ -299,12 +299,12 @@ Before the merge:
 - [ ] README: «Версии», «Публикация», «Сборка и тесты», «Как выглядит окно» for the new stack.
 - [ ] Team decision on Avalonia build telemetry (`AVALONIA_TELEMETRY_OPTOUT`).
 
-Linux (after Windows parity):
-- [ ] Game search: Steam native and Flatpak (`libraryfolders.vdf`), the factorio.com tarball, typical folders.
-- [ ] Relocation, desktop shortcuts and the administrator path off or redesigned on Linux (`Relocation.DisabledReason`
-      does not check the OS yet).
-- [ ] Default language from `LANG`/`LC_*` like the Windows UI language/region rule (§4.7); the window position on
-      Wayland compositors.
-- [ ] Packages: self-contained linux-x64 first as AppImage, then Flatpak / AUR / deb / rpm (git as a dependency, or
-      bundled inside AppImage/Flatpak).
+Linux (this fork, 1.7.0):
+- [x] Game search: Steam native and Flatpak (`libraryfolders.vdf`), typical folders.
+- [x] Relocation off on Linux. Desktop entry is a `.desktop` file, not IShellLink.
+- [x] Mods default to `~/.local/share/paranoidal-launcher/mods`, not `~/.factorio/mods` and not the Steam library.
+- [x] System write-data is `~/.factorio` (Flatpak Steam sandbox if that is the one that exists).
+- [x] Self-update reads `Hertuno/ParanoidalLauncher` and the asset `ParanoidalLauncher`.
+- [x] Default language also follows `LANG` / `LC_*`.
+- [ ] Packages beyond the self-contained linux-x64 binary (AppImage, Flatpak, AUR).
 

@@ -371,12 +371,12 @@ namespace Paranoidal
                 // (the Space Age profile folder is created by the update)
                 if (mods != null && !line.SpaceAge && !Directory.Exists(Path.GetDirectoryName(mods) ?? mods)) mods = null;
                 // the game the installed build needs (zzzparanoidal: base >= x.y.z), before the game is checked
-                var b = BuildFound.Scan(mods ?? Path.Combine(f0.Dir, "mods"));
+                var b = BuildFound.Scan(mods ?? FactorioInfo.DefaultModsDir(f0));
                 if (b.Present && line.Matches(b.FactorioVersion)) line.SetRequired(b.BaseMin);
                 return mods;
             }, mods =>
             {
-                modsDir = mods ?? Path.Combine(fac.Dir, "mods");
+                modsDir = mods ?? FactorioInfo.DefaultModsDir(fac);
                 AppendLog("Сборка " + line.Name + ", папка модов: " + modsDir + ".", LogKind.Info);
                 if (!line.SpaceAge) Settings.SetPath("mods", modsDir);
                 ApplyTexts();
@@ -583,9 +583,10 @@ namespace Paranoidal
                 RefreshGuideLocal();
                 var made = Shortcuts.All(SelfUpdate.CurrentExe, guideLocal);
                 AppendLog("Созданы ярлыки: " + string.Join(", ", made), LogKind.Ok);
-                await DarkDialog.Info(this, Tr.T("Ярлыки", "Shortcuts"), Tr.T("Ярлыки созданы: на рабочем столе и в меню «Пуск» (папка Paranoidal).", "Shortcuts created: on the desktop and in the Start menu (Paranoidal folder).") +
-                    (AppInfo.ExeDir == (fac != null ? fac.Dir : null) || fac == null ? "" : Tr.T("\n\nЛаунчер лежит не в папке игры: ярлыки ведут сюда, пока он не перенесён.", "\n\nThe launcher is not in the game folder: the shortcuts point here until it is moved.")),
-                    Gui.Green);
+                var where = OperatingSystem.IsWindows()
+                    ? Tr.T("Ярлыки созданы: на рабочем столе и в меню «Пуск» (папка Paranoidal).", "Shortcuts created: on the desktop and in the Start menu (Paranoidal folder).")
+                    : Tr.T("Ярлык создан в меню приложений. Сборка модов ставится в свою папку, не в папку модов игры.", "The shortcut was created in the application menu. The build is installed into its own folder, not the game's mods folder.");
+                await DarkDialog.Info(this, Tr.T("Ярлыки", "Shortcuts"), where, Gui.Green);
             }
             catch (Exception ex)
             {
@@ -754,7 +755,7 @@ namespace Paranoidal
             var from = Lines.Current;
             Lines.Set(to);
             Settings.Set("line", to.Id);
-            modsDir = LineMods(fac) ?? Path.Combine(fac.Dir, "mods");
+            modsDir = LineMods(fac) ?? FactorioInfo.DefaultModsDir(fac);
             seeding = null;
             pinSetting = Settings.Get(Lines.Key("pin")) == "1";
             chkPin.Checked = pinSetting;

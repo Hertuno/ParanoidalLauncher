@@ -16,7 +16,7 @@ namespace Paranoidal
         /// Every change of the launcher bumps it and gets a section in CHANGELOG.md; build.ps1 refuses to build
         /// a different exe under an already built version (README.md, «Версии»).
         /// </summary>
-        public const string Version = "1.6.1";
+        public const string Version = "1.7.0";
         public const string AssemblyVersion = Version + ".0";
         public const string Owner = "FactorioParanoidal";
         public const string RepoName = "ParanoidalModpack";
@@ -31,10 +31,11 @@ namespace Paranoidal
 
         // ---- where the launcher looks for its own updates and the guide (README «Где лаунчер ищет обновления»).
         // Both are GitHub Releases of FactorioParanoidal repositories; each release carries release.json (Releases.cs).
-        /// <summary>This launcher's repository: Release vX.Y.Z = ParanoidalLauncher.exe + release.json (publish.ps1).</summary>
-        public const string LauncherRepo = "paranoidal-launcher";
-        /// <summary>The launcher's file name in the game folder (relocation and self-update keep this name).</summary>
-        public const string ExeName = "ParanoidalLauncher.exe";
+        /// <summary>This fork's repository. Official Windows releases stay at FactorioParanoidal/paranoidal-launcher.</summary>
+        public const string LauncherOwner = "Hertuno";
+        public const string LauncherRepo = "ParanoidalLauncher";
+        /// <summary>The launcher's file name. Linux has no .exe; self-update downloads this exact asset.</summary>
+        public static string ExeName => OperatingSystem.IsWindows() ? "ParanoidalLauncher.exe" : "ParanoidalLauncher";
         /// <summary>The illustrated guide: Release vX.Y.Z = Guide_to_the_Paranoidal.html + release.json (built by its CI).</summary>
         public const string GuideRepo = "guide-to-the-paranoidal";
         /// <summary>The one-file guide, kept next to the exe (in the game folder); its version is in &lt;meta name="guide-version"&gt;.</summary>

@@ -77,6 +77,21 @@ namespace Paranoidal
         /// <summary>The game's executable inside its folder: bin\x64\factorio.exe on Windows, bin/x64/factorio elsewhere.</summary>
         public static readonly string ExeRelative = Path.Combine("bin", "x64", OperatingSystem.IsWindows() ? "factorio.exe" : "factorio");
 
+        /// <summary>
+        /// Where a new install of the build goes. Windows: the game's own mods folder. Linux: a launcher folder under
+        /// XDG data, never ~/.factorio/mods and never the Steam library (Steam verify would wipe it).
+        /// </summary>
+        public static string DefaultModsDir(FactorioInfo fac)
+        {
+            if (!OperatingSystem.IsLinux()) return fac == null ? null : Path.Combine(fac.Dir, "mods");
+            var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(data))
+                data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            var dir = Path.Combine(data, "paranoidal-launcher", "mods");
+            try { Directory.CreateDirectory(Path.GetDirectoryName(dir)); } catch { }
+            return dir;
+        }
+
         /// <summary>Accepts the Factorio folder itself or any folder inside it (bin, bin\x64, mods…).</summary>
         public static FactorioInfo Inspect(string path)
         {
@@ -154,6 +169,61 @@ namespace Paranoidal
         /// </summary>
         static readonly string TestGames = Environment.GetEnvironmentVariable("PARANOIDAL_LAUNCHER_TEST_GAMES");
 
+        /// <summary>Steam libraries: the registry on Windows, libraryfolders.vdf of native and Flatpak Steam on Linux.</summary>
+        static void AddSteamFactorio(List<string> c)
+        {
+            var vdfs = new List<string>();
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                    {
+                        var sp = k == null ? null : k.GetValue("SteamPath") as string;
+                        if (sp != null)
+                        {
+                            sp = sp.Replace('/', '\\');
+                            c.Add(Path.Combine(sp, "steamapps", "common", "Factorio"));
+                            vdfs.Add(Path.Combine(sp, "steamapps", "libraryfolders.vdf"));
+                        }
+                    }
+                }
+                catch { }
+            }
+            else
+            {
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                foreach (var rel in new[]
+                {
+                    ".steam/steam/steamapps/libraryfolders.vdf",
+                    ".steam/root/steamapps/libraryfolders.vdf",
+                    ".local/share/Steam/steamapps/libraryfolders.vdf",
+                    ".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/libraryfolders.vdf",
+                    ".var/app/com.valvesoftware.Steam/.steam/steam/steamapps/libraryfolders.vdf",
+                })
+                    vdfs.Add(Path.Combine(home, rel));
+                var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+                if (!string.IsNullOrWhiteSpace(xdg))
+                    vdfs.Add(Path.Combine(xdg, "Steam", "steamapps", "libraryfolders.vdf"));
+            }
+            foreach (var vdf in vdfs)
+                AddFactorioFromLibraryVdf(c, vdf);
+        }
+
+        static void AddFactorioFromLibraryVdf(List<string> c, string vdf)
+        {
+            try
+            {
+                if (!File.Exists(vdf)) return;
+                foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                {
+                    var p = m.Groups[1].Value.Replace("\\\\", "\\").Replace("\\\"", "\"");
+                    c.Add(Path.Combine(p, "steamapps", "common", "Factorio"));
+                }
+            }
+            catch { }
+        }
+
         static IEnumerable<FactorioInfo> Candidates(string near)
         {
             var c = new List<string>();
@@ -169,25 +239,16 @@ namespace Paranoidal
                 }
                 yield break;
             }
+            AddSteamFactorio(c);
+            if (!OperatingSystem.IsWindows())
+            {
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                c.Add(Path.Combine(home, "Games", "Factorio"));
+                c.Add(Path.Combine(home, "factorio"));
+                c.Add("/opt/factorio");
+            }
             if (OperatingSystem.IsWindows())
             {
-                try
-                {
-                    using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
-                    {
-                        var sp = k == null ? null : k.GetValue("SteamPath") as string;
-                        if (sp != null)
-                        {
-                            sp = sp.Replace('/', '\\');
-                            c.Add(Path.Combine(sp, "steamapps", "common", "Factorio"));
-                            var vdf = Path.Combine(sp, "steamapps", "libraryfolders.vdf");
-                            if (File.Exists(vdf))
-                                foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
-                                    c.Add(Path.Combine(m.Groups[1].Value.Replace(@"\\", @"\"), "steamapps", "common", "Factorio"));
-                        }
-                    }
-                }
-                catch { }
                 foreach (var key in new[] { @"SOFTWARE\WOW6432Node\GOG.com\Games\1238653230", @"SOFTWARE\GOG.com\Games\1238653230" })
                 {
                     try

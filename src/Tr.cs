@@ -51,6 +51,7 @@ namespace Paranoidal
             catch { }
             try { if (Array.IndexOf(Regions, new RegionInfo(CultureInfo.CurrentCulture.Name).TwoLetterISORegionName) >= 0) return true; }
             catch { }
+            if (LangPrefersRussian()) return true;
             if (!OperatingSystem.IsWindows()) return false;
             try
             {
@@ -60,6 +61,19 @@ namespace Paranoidal
                     return true;   // 4 = GEO_ISO2
             }
             catch { }
+            return false;
+        }
+
+        /// <summary>Linux has no Windows UI language. LANG/LC_ALL of ru_RU.UTF-8 still means Russian.</summary>
+        static bool LangPrefersRussian()
+        {
+            foreach (var key in new[] { "LC_ALL", "LC_MESSAGES", "LANG" })
+            {
+                var v = Environment.GetEnvironmentVariable(key);
+                if (string.IsNullOrWhiteSpace(v) || v == "C" || v == "POSIX") continue;
+                var two = v.Split('.', '@')[0].Split('_', '-')[0].ToLowerInvariant();
+                if (Array.IndexOf(Languages, two) >= 0) return true;
+            }
             return false;
         }
 

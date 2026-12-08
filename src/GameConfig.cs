@@ -34,9 +34,38 @@ namespace Paranoidal
             get
             {
                 var t = Environment.GetEnvironmentVariable("PARANOIDAL_LAUNCHER_TEST_APPDATA");
-                if (!string.IsNullOrWhiteSpace(t)) return Path.GetFullPath(t.Trim()).TrimEnd('\\');
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Factorio");
+                if (!string.IsNullOrWhiteSpace(t)) return Path.GetFullPath(t.Trim()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (OperatingSystem.IsWindows())
+                    return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Factorio");
+                // Factorio on Linux does not use XDG. Native Steam writes ~/.factorio; Flatpak Steam may sandbox it.
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                var native = Path.Combine(home, ".factorio");
+                var flatpak = Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".factorio");
+                if (Directory.Exists(native)) return native;
+                if (Directory.Exists(flatpak)) return flatpak;
+                return native;
             }
+        }
+
+        /// <summary>Factorio writes both slash styles. Keep the separator of this OS.</summary>
+        static string ToLocalPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            var sep = Path.DirectorySeparatorChar;
+            return path.Replace('\\', sep).Replace('/', sep);
+        }
+
+        static bool IsUnder(string path, string root)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
+                var p = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var r = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return p.Equals(r, StringComparison.OrdinalIgnoreCase) ||
+                    p.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
         }
 
         /// <summary>
@@ -131,11 +160,10 @@ namespace Paranoidal
             if (string.IsNullOrEmpty(configPath))
                 configPath = useSystem == false ? "__PATH__executable__/../../config" : "__PATH__system-write-data__/config";
             var appData = SystemWriteData;
-            configPath = configPath
+            configPath = ToLocalPath(configPath
                 .Replace("__PATH__executable__", Path.GetDirectoryName(exe))
                 .Replace("__PATH__system-write-data__", appData)
-                .Replace("__PATH__system-read-data__", Path.Combine(factorioDir, "data"))
-                .Replace('/', '\\');
+                .Replace("__PATH__system-read-data__", Path.Combine(factorioDir, "data")));
             return Path.Combine(Path.GetFullPath(configPath), "config.ini");
         }
 
@@ -166,15 +194,14 @@ namespace Paranoidal
             catch { }
             if (string.IsNullOrEmpty(value))
             {
-                bool system = config != null && config.StartsWith(appData + "\\", StringComparison.OrdinalIgnoreCase);
+                bool system = config != null && IsUnder(config, appData);
                 value = system ? "__PATH__system-write-data__" : "__PATH__executable__/../..";
             }
-            value = value
+            value = ToLocalPath(value
                 .Replace("__PATH__executable__", Path.GetDirectoryName(exe))
                 .Replace("__PATH__system-write-data__", appData)
-                .Replace("__PATH__system-read-data__", Path.Combine(factorioDir, "data"))
-                .Replace('/', '\\');
-            try { return Path.GetFullPath(value).TrimEnd('\\'); } catch { return value; }
+                .Replace("__PATH__system-read-data__", Path.Combine(factorioDir, "data")));
+            try { return Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); } catch { return value; }
         }
 
         /// <summary>How the game is installed, for reports: Steam / GOG / zip (portable) / installer.</summary>
@@ -182,11 +209,10 @@ namespace Paranoidal
         {
             try
             {
-                if (factorioDir.IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) >= 0) return "Steam";
+                if (factorioDir.Replace('\\', '/').IndexOf("/steamapps/", StringComparison.OrdinalIgnoreCase) >= 0) return "Steam";
                 if (Directory.GetFiles(factorioDir, "goggame-*.info").Length > 0) return "GOG";
                 var config = ResolveConfigPath(factorioDir, exe);
-                var appData = SystemWriteData;
-                return config.StartsWith(appData + "\\", StringComparison.OrdinalIgnoreCase) ? "installer (data in %APPDATA%)" : "zip / portable (data in the game folder)";
+                return IsUnder(config, SystemWriteData) ? "installer (data in the system folder)" : "zip / portable (data in the game folder)";
             }
             catch { return "?"; }
         }
