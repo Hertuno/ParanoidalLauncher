@@ -1,4 +1,4 @@
-# Paranoidal Launcher
+# Paranoidal Launcher для Linux
 
 Неофициальный Linux-форк [FactorioParanoidal/ParanoidalLauncher](https://github.com/FactorioParanoidal/ParanoidalLauncher).
 Проверен на Arch Linux (Omarchy), Factorio 2.1.25 Steam, нативный клиент linux64. Proton не нужен.
